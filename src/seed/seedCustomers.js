@@ -1,0 +1,398 @@
+const bcrypt = require('bcryptjs');
+const {
+  Tenant,
+  User,
+  Branch,
+  TenantModule,
+  StaffMember,
+} = require('../models');
+
+const DEMO_PASSWORD = 'Password@123';
+
+const CUSTOMERS_SEED = [
+  {
+    code: 'TNT-DEMO-RETAIL',
+    status: 'active',
+    brandName: 'أسواق النور المركزية',
+    primaryActivityId: 'supermarket',
+    secondaryActivityIds: ['cosmetics'],
+    moduleIds: ['retail_barcode'],
+    expectedBranches: '2-5',
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    customerType: 'company',
+    legalName: 'شركة النور للتجارة والتجزئة ش.ذ.م.م',
+    taxNumber: '458-921-334',
+    commercialReg: 'CR-112940',
+    billingAddress: 'مدينة نصر، القاهرة، مصر',
+    paymentMethod: 'gateway_card',
+    vatRate: 14,
+    vatInclusive: false,
+    printerWidth: '80mm',
+    receiptFooter: 'شكراً لتسوقكم من أسواق النور المركزية! الاستبدال خلال 14 يوماً.',
+    openingCashBalance: 15000,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'أحمد سيد محمود',
+      countryCode: '+20',
+      phone: '01012345001',
+      email: 'retail@astronex.app',
+    },
+    branch: {
+      name: 'الفرع الرئيسي - مدينة نصر',
+      city: 'القاهرة',
+      address: 'شارع عباس العقاد، بجوار مول سيتي سنتر',
+      phone: '0224567890',
+    },
+    staff: {
+      name: 'كريم حسن علي',
+      phone: '01122334401',
+      role: 'cashier',
+      permissionsJson: ['pos_sell', 'view_stock', 'apply_discount', 'open_close_shift'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-SCALES',
+    status: 'trial',
+    brandName: 'مخابز وحلويات البركة',
+    primaryActivityId: 'bakery',
+    secondaryActivityIds: ['produce'],
+    moduleIds: ['weights_scales'],
+    expectedBranches: '1',
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    customerType: 'company',
+    legalName: 'مؤسسة البركة للمخبوزات والحلويات',
+    taxNumber: '512-004-882',
+    commercialReg: 'CR-204512',
+    billingAddress: 'المهندسين، الجيزة، مصر',
+    paymentMethod: 'trial_no_card',
+    vatRate: 14,
+    vatInclusive: true,
+    printerWidth: '80mm',
+    receiptFooter: 'مخبوزات طازجة يومياً — نسعد بخدمتكم دائماً!',
+    openingCashBalance: 6500,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'محمد عبدالرحمن سالم',
+      countryCode: '+20',
+      phone: '01012345002',
+      email: 'bakery@astronex.app',
+    },
+    branch: {
+      name: 'فرع المهندسين',
+      city: 'الجيزة',
+      address: 'شارع جامعة الدول العربية',
+      phone: '0237654321',
+    },
+    staff: {
+      name: 'مصطفى فتحي إبراهيم',
+      phone: '01233445502',
+      role: 'cashier',
+      permissionsJson: ['pos_sell', 'view_stock'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-MOBILE',
+    status: 'trial',
+    brandName: 'تيك ستور للموبايلات والكمبيوتر',
+    primaryActivityId: 'electronics',
+    secondaryActivityIds: ['apparel'],
+    moduleIds: ['variants_serial'],
+    expectedBranches: '2-5',
+    currency: 'SAR',
+    timezone: 'Asia/Riyadh',
+    customerType: 'company',
+    legalName: 'شركة تيك ستور لتقنية المعلومات',
+    taxNumber: '300492817200003',
+    commercialReg: 'CR-1010558291',
+    billingAddress: 'حي العليا، الرياض، المملكة العربية السعودية',
+    paymentMethod: 'trial_no_card',
+    vatRate: 15,
+    vatInclusive: true,
+    printerWidth: '80mm',
+    receiptFooter: 'الضمان سارٍ حسب الرقم التسلسلي (IMEI) الموضح في الفاتورة.',
+    openingCashBalance: 12000,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'خالد فهد العتيبي',
+      countryCode: '+966',
+      phone: '0551234503',
+      email: 'mobile@astronex.app',
+    },
+    branch: {
+      name: 'فرع الرياض - العليا',
+      city: 'الرياض',
+      address: 'طريق الملك فهد، مجمع الاتصالات',
+      phone: '0114567891',
+    },
+    staff: {
+      name: 'فهد سعد الدوسري',
+      phone: '0509988703',
+      role: 'branch_manager',
+      permissionsJson: ['pos_sell', 'view_stock', 'returns', 'view_reports', 'open_close_shift'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-REST',
+    status: 'active',
+    brandName: 'مطعم وكافيه سافوري',
+    primaryActivityId: 'restaurant',
+    secondaryActivityIds: ['cafe'],
+    moduleIds: ['restaurants_hospitality'],
+    expectedBranches: '2-5',
+    currency: 'AED',
+    timezone: 'Asia/Dubai',
+    customerType: 'company',
+    legalName: 'مجموعة سافوري للضيافة ذ.م.م',
+    taxNumber: '100293847500003',
+    commercialReg: 'CN-7782910',
+    billingAddress: 'دبي مارينا، الإمارات العربية المتحدة',
+    paymentMethod: 'gateway_card',
+    vatRate: 5,
+    vatInclusive: true,
+    printerWidth: '80mm',
+    receiptFooter: 'نتمنى لكم وجبة شهية! تابعونا على انستغرام @SavoryCafe',
+    openingCashBalance: 8000,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'عمر طارق الشامسي',
+      countryCode: '+971',
+      phone: '0501234504',
+      email: 'restaurant@astronex.app',
+    },
+    branch: {
+      name: 'فرع دبي مارينا',
+      city: 'دبي',
+      address: 'ممشى المارينا، برج رقم 4',
+      phone: '044567892',
+    },
+    staff: {
+      name: 'يوسف نبيل حسن',
+      phone: '0523344504',
+      role: 'cashier',
+      permissionsJson: ['pos_sell', 'apply_discount', 'open_close_shift'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-PHARMA',
+    status: 'trial',
+    brandName: 'صيدليات الشفاء الحديثة',
+    primaryActivityId: 'pharmacy',
+    secondaryActivityIds: ['medical_clinic'],
+    moduleIds: ['healthcare'],
+    expectedBranches: '6-20',
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    customerType: 'company',
+    legalName: 'مجموعة الشفاء للصيدليات والرعاية الطبية',
+    taxNumber: '623-419-775',
+    commercialReg: 'CR-309812',
+    billingAddress: 'سموحة، الإسكندرية، مصر',
+    paymentMethod: 'trial_no_card',
+    vatRate: 0,
+    vatInclusive: true,
+    printerWidth: '72mm',
+    receiptFooter: 'نتمنى لكم دوام الصحة والعافية — خدمة التوصيل 19000.',
+    openingCashBalance: 10000,
+    wizardCompleted: false,
+    owner: {
+      fullName: 'د. سارة أحمد مصطفى',
+      countryCode: '+20',
+      phone: '01012345005',
+      email: 'pharmacy@astronex.app',
+    },
+    branch: {
+      name: 'فرع سموحة الرئيسي',
+      city: 'الإسكندرية',
+      address: 'ميدان فيكتور عمانويل، سموحة',
+      phone: '034256789',
+    },
+    staff: {
+      name: 'د. نورهان سمير',
+      phone: '0109988705',
+      role: 'cashier',
+      permissionsJson: ['pos_sell', 'view_stock', 'returns'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-GYM',
+    status: 'trial',
+    brandName: 'فيتنس برو جيم & سبا',
+    primaryActivityId: 'gym',
+    secondaryActivityIds: ['salon'],
+    moduleIds: ['services_subscriptions'],
+    expectedBranches: '1',
+    currency: 'SAR',
+    timezone: 'Asia/Riyadh',
+    customerType: 'individual',
+    legalName: 'فيتنس برو للأندية الصحية',
+    taxNumber: '',
+    commercialReg: '',
+    billingAddress: 'جدة، المملكة العربية السعودية',
+    paymentMethod: 'trial_no_card',
+    vatRate: 15,
+    vatInclusive: false,
+    printerWidth: '72mm',
+    receiptFooter: 'يمكن تجميد الاشتراك الشهري بحد أقصى 14 يوماً حسب الباقة.',
+    openingCashBalance: 4500,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'تركي ناصر القحطاني',
+      countryCode: '+966',
+      phone: '0541234506',
+      email: 'gym@astronex.app',
+    },
+    branch: {
+      name: 'الفرع الرئيسي - جدة',
+      city: 'جدة',
+      address: 'طريق الأمير سلطان، حي الروضة',
+      phone: '0126543210',
+    },
+    staff: {
+      name: 'رامي عادل فؤاد',
+      phone: '0561122306',
+      role: 'cashier',
+      permissionsJson: ['pos_sell', 'view_reports'],
+    },
+  },
+  {
+    code: 'TNT-DEMO-GOLD',
+    status: 'active',
+    brandName: 'مجوهرات الأندلس للذهب',
+    primaryActivityId: 'gold_shop',
+    secondaryActivityIds: [],
+    moduleIds: ['gold_jewelry'],
+    expectedBranches: '2-5',
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    customerType: 'company',
+    legalName: 'شركة الأندلس لتجارة الذهب والمجوهرات',
+    taxNumber: '741-552-901',
+    commercialReg: 'CR-441209',
+    billingAddress: 'وسط البلد، القاهرة، مصر',
+    paymentMethod: 'gateway_card',
+    vatRate: 14,
+    vatInclusive: false,
+    printerWidth: '80mm',
+    receiptFooter: 'الفاتورة تشمل الوزن الصافي والعيار والمصنعية وفق سعر الذهب اللحظي.',
+    openingCashBalance: 50000,
+    wizardCompleted: true,
+    owner: {
+      fullName: 'إبراهيم محمود الجوهري',
+      countryCode: '+20',
+      phone: '01012345007',
+      email: 'gold@astronex.app',
+    },
+    branch: {
+      name: 'فرع الصاغة الرئيسي',
+      city: 'القاهرة',
+      address: 'شارع المعز، الصاغة',
+      phone: '0225912345',
+    },
+    staff: {
+      name: 'طارق صلاح الدين',
+      phone: '0104455607',
+      role: 'accountant',
+      permissionsJson: ['pos_sell', 'view_stock', 'view_reports', 'open_close_shift'],
+    },
+  },
+];
+
+async function seedCustomers() {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const now = new Date();
+  const trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  let createdCount = 0;
+
+  for (const item of CUSTOMERS_SEED) {
+    const existingTenant = await Tenant.findOne({ where: { code: item.code } });
+    if (existingTenant) {
+      continue;
+    }
+
+    const tenant = await Tenant.create({
+      code: item.code,
+      status: item.status,
+      trialStartedAt: now,
+      trialEndsAt,
+      brandName: item.brandName,
+      primaryActivityId: item.primaryActivityId,
+      secondaryActivityIds: item.secondaryActivityIds,
+      expectedBranches: item.expectedBranches,
+      currency: item.currency,
+      timezone: item.timezone,
+      customerType: item.customerType,
+      legalName: item.legalName,
+      taxNumber: item.taxNumber || null,
+      commercialReg: item.commercialReg || null,
+      billingAddress: item.billingAddress,
+      paymentMethod: item.paymentMethod,
+      wizardCompleted: item.wizardCompleted,
+      wizardDismissed: false,
+      vatRate: item.vatRate,
+      vatInclusive: item.vatInclusive,
+      printerWidth: item.printerWidth,
+      receiptFooter: item.receiptFooter,
+      openingCashBalance: item.openingCashBalance,
+    });
+
+    await User.findOrCreate({
+      where: { email: item.owner.email },
+      defaults: {
+        tenantId: tenant.id,
+        fullName: item.owner.fullName,
+        countryCode: item.owner.countryCode,
+        phone: item.owner.phone,
+        email: item.owner.email,
+        passwordHash,
+        role: 'owner',
+        acceptedTerms: true,
+        isActive: true,
+      },
+    });
+
+    await Branch.create({
+      tenantId: tenant.id,
+      name: item.branch.name,
+      city: item.branch.city,
+      address: item.branch.address,
+      phone: item.branch.phone,
+      isPrimary: true,
+    });
+
+    await TenantModule.bulkCreate(
+      item.moduleIds.map((moduleId, idx) => ({
+        tenantId: tenant.id,
+        moduleId,
+        isPrimary: idx === 0,
+        enabled: true,
+      })),
+      { ignoreDuplicates: true }
+    );
+
+    if (item.staff) {
+      await StaffMember.create({
+        tenantId: tenant.id,
+        name: item.staff.name,
+        phone: item.staff.phone,
+        role: item.staff.role,
+        permissionsJson: item.staff.permissionsJson,
+      });
+    }
+
+    createdCount += 1;
+  }
+
+  return {
+    total: CUSTOMERS_SEED.length,
+    created: createdCount,
+    demoPassword: DEMO_PASSWORD,
+  };
+}
+
+module.exports = {
+  seedCustomers,
+  CUSTOMERS_SEED,
+  DEMO_PASSWORD,
+};
