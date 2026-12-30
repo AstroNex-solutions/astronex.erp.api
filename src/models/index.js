@@ -13,6 +13,7 @@ const PricingPlan = require('./PricingPlan');
 const AdminGoal = require('./AdminGoal');
 const PlatformVisit = require('./PlatformVisit');
 const ActiveSession = require('./ActiveSession');
+const cosmeticsModels = require('./CosmeticsModels');
 const erpModels = require('./ErpModels');
 
 // Catalog associations
@@ -147,5 +148,6 @@ module.exports = {
   AdminGoal,
   PlatformVisit,
   ActiveSession,
+  ...cosmeticsModels,
   ...erpModels,
 };

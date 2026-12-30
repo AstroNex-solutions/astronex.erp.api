@@ -15,6 +15,7 @@ const notificationsRoutes = require('./routes/notifications');
 const categoriesRoutes = require('./routes/categories');
 const adminRoutes = require('./routes/admin');
 const analyticsRoutes = require('./routes/analytics');
+const cosmeticsRoutes = require('./routes/cosmetics');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/cosmetics', cosmeticsRoutes);
 
 // 404 for unknown API routes
 app.use('/api', (req, res) => {
